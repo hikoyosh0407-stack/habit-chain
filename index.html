@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>ハビットチェーン</title>
+<style>
+:root {
+  color-scheme: light;
+  --surface-1: #fcfcfb;
+  --page: #f9f9f7;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --muted: #898781;
+  --grid: #e1e0d9;
+  --border: rgba(11,11,11,0.10);
+  --accent: #2a78d6;
+  --accent-soft: #cde2fb;
+  --accent-deep: #1c5cab;
+  --good: #0ca30c;
+  --good-text: #006300;
+  --warn: #fab219;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --surface-1: #1a1a19;
+    --page: #0d0d0d;
+    --ink: #ffffff;
+    --ink-2: #c3c2b7;
+    --muted: #898781;
+    --grid: #2c2c2a;
+    --border: rgba(255,255,255,0.10);
+    --accent: #3987e5;
+    --accent-soft: #184f95;
+    --accent-deep: #86b6ef;
+    --good: #0ca30c;
+    --good-text: #0ca30c;
+    --warn: #fab219;
+  }
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", sans-serif;
+  background: var(--page);
+  color: var(--ink);
+  min-height: 100vh;
+  padding-bottom: calc(70px + env(safe-area-inset-bottom));
+  -webkit-tap-highlight-color: transparent;
+}
+header {
+  padding: calc(14px + env(safe-area-inset-top)) 16px 10px;
+  text-align: center;
+}
+header h1 { font-size: 17px; font-weight: 700; letter-spacing: .04em; }
+header .date { font-size: 12px; color: var(--muted); margin-top: 2px; }
+main { max-width: 560px; margin: 0 auto; padding: 0 14px; }
+.view { display: none; }
+.view.active { display: block; }
+
+/* ---- チェーンビュー ---- */
+.chain-progress {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+.chain-progress .row { display: flex; justify-content: space-between; align-items: baseline; }
+.chain-progress .big { font-size: 26px; font-weight: 700; }
+.chain-progress .big small { font-size: 14px; color: var(--muted); font-weight: 400; }
+.chain-progress .label { font-size: 12px; color: var(--ink-2); }
+.bar { height: 6px; border-radius: 4px; background: var(--grid); margin-top: 10px; overflow: hidden; }
+.bar > i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width .4s ease; }
+.coach {
+  margin-top: 10px; font-size: 12.5px; line-height: 1.6; color: var(--ink-2);
+  border-top: 1px solid var(--grid); padding-top: 9px;
+}
+.coach b { color: var(--good-text); }
+
+.anchor-node {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 13px; color: var(--muted); padding: 2px 0 2px 7px;
+}
+.anchor-node .dot {
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--grid); border: 2px solid var(--muted); flex-shrink: 0;
+}
+.link {
+  width: 4px; height: 26px; margin-left: 12px; border-radius: 2px;
+  background: repeating-linear-gradient(180deg, var(--grid) 0 5px, transparent 5px 9px);
+  transition: background .3s;
+}
+.link.on { background: var(--accent); }
+.habit-node {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color .2s;
+}
+.habit-node:active { transform: scale(.985); }
+.habit-node.done { border-color: var(--accent); }
+.check {
+  width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+  border: 2px solid var(--muted);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; color: transparent;
+  transition: all .2s;
+}
+.habit-node.done .check { background: var(--accent); border-color: var(--accent); color: #fff; }
+.habit-node .info { min-width: 0; }
+.habit-node .name { font-size: 15px; font-weight: 600; }
+.habit-node.done .name { color: var(--ink-2); }
+.habit-node .trigger { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.habit-node .trigger::before { content: "⚡ "; }
+.empty-msg { text-align: center; color: var(--muted); font-size: 13px; padding: 40px 0; line-height: 1.8; }
+
+/* ---- 週間ビュー ---- */
+.week-nav {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 12px;
+}
+.week-nav button {
+  background: var(--surface-1); border: 1px solid var(--border); color: var(--ink);
+  border-radius: 10px; width: 38px; height: 34px; font-size: 15px; cursor: pointer;
+}
+.week-nav .range { font-size: 13.5px; font-weight: 600; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.tile {
+  background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 14px; padding: 12px 14px;
+}
+.tile .v { font-size: 24px; font-weight: 700; }
+.tile .v small { font-size: 12px; font-weight: 400; color: var(--muted); }
+.tile .k { font-size: 11.5px; color: var(--ink-2); margin-top: 2px; }
+.tile .note { font-size: 10.5px; color: var(--muted); margin-top: 3px; }
+.grid-card {
+  background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 14px; padding: 12px; overflow-x: auto;
+}
+table.wk { border-collapse: collapse; width: 100%; }
+table.wk th, table.wk td { text-align: center; font-size: 12px; padding: 6px 2px; }
+table.wk th { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+table.wk th.today { color: var(--accent); font-weight: 700; }
+table.wk td.hname {
+  text-align: left; font-size: 12.5px; font-weight: 600;
+  max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding-right: 6px;
+}
+.cell {
+  width: 26px; height: 26px; border-radius: 8px; margin: 0 auto;
+  background: var(--grid); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; color: transparent;
+}
+.cell.done { background: var(--accent); color: #fff; }
+.cell.future { opacity: .35; cursor: default; }
+.wcount { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-2); white-space: nowrap; }
+.wcount.hit { color: var(--good-text); font-weight: 700; }
+.legend { font-size: 10.5px; color: var(--muted); margin-top: 8px; line-height: 1.6; }
+
+/* ---- 管理ビュー ---- */
+.form-card {
+  background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 14px; padding: 14px; margin-bottom: 14px;
+}
+.form-card h2 { font-size: 13.5px; margin-bottom: 10px; }
+.form-card input {
+  width: 100%; padding: 10px 12px; font-size: 15px;
+  border: 1px solid var(--grid); border-radius: 10px;
+  background: var(--page); color: var(--ink); margin-bottom: 8px;
+}
+.form-card .hint { font-size: 11px; color: var(--muted); line-height: 1.6; margin-bottom: 10px; }
+.btn {
+  display: inline-block; background: var(--accent); color: #fff; border: none;
+  border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.mng-item {
+  background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 12px; padding: 10px 12px; margin-bottom: 8px;
+  display: flex; align-items: center; gap: 8px;
+}
+.mng-item .grow { flex: 1; min-width: 0; }
+.mng-item .nm { font-size: 14px; font-weight: 600; }
+.mng-item .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.mng-item .p66 { height: 4px; border-radius: 2px; background: var(--grid); margin-top: 6px; overflow: hidden; }
+.mng-item .p66 > i { display: block; height: 100%; background: var(--good); border-radius: 2px; }
+.icon-btn {
+  background: none; border: 1px solid var(--border); color: var(--ink-2);
+  border-radius: 8px; width: 30px; height: 30px; font-size: 13px; cursor: pointer; flex-shrink: 0;
+}
+.knowhow {
+  background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 14px; padding: 14px; margin-top: 14px; font-size: 12.5px; line-height: 1.7;
+}
+.knowhow summary { font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.knowhow ul { padding-left: 18px; margin-top: 8px; }
+.knowhow li { margin-bottom: 7px; color: var(--ink-2); }
+.knowhow b { color: var(--ink); }
+.knowhow .src { color: var(--muted); font-size: 11px; }
+
+/* ---- タブバー ---- */
+nav {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: var(--surface-1); border-top: 1px solid var(--border);
+  display: flex; justify-content: space-around;
+  padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+}
+nav button {
+  background: none; border: none; color: var(--muted); cursor: pointer;
+  font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  width: 76px; font-family: inherit;
+}
+nav button .ico { font-size: 20px; }
+nav button.active { color: var(--accent); font-weight: 700; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🔗 ハビットチェーン</h1>
+  <div class="date" id="todayLabel"></div>
+</header>
+<main>
+  <!-- 今日のチェーン -->
+  <section class="view active" id="view-today">
+    <div class="chain-progress">
+      <div class="row">
+        <span class="label">今日のチェーン</span>
+        <span class="big" id="chainCount">0<small> / 0</small></span>
+      </div>
+      <div class="bar"><i id="chainBar" style="width:0%"></i></div>
+      <div class="coach" id="coachMsg"></div>
+    </div>
+    <div id="chainList"></div>
+  </section>
+
+  <!-- 週間 -->
+  <section class="view" id="view-week">
+    <div class="week-nav">
+      <button id="wkPrev" aria-label="前の週">‹</button>
+      <span class="range" id="wkRange"></span>
+      <button id="wkNext" aria-label="次の週">›</button>
+    </div>
+    <div class="tiles">
+      <div class="tile"><div class="v" id="tAchv">0<small>%</small></div><div class="k">週の達成率</div><div class="note" id="tAchvNote"></div></div>
+      <div class="tile"><div class="v" id="tFull">0<small>日</small></div><div class="k">フルチェーン達成日</div><div class="note">全習慣がつながった日</div></div>
+      <div class="tile"><div class="v" id="tMagic">0<small>個</small></div><div class="k">週4ペースの習慣</div><div class="note">週4回×8週で習慣化（超習慣術）</div></div>
+      <div class="tile"><div class="v" id="tRecov">🔄 0<small>回</small></div><div class="k">累計リカバリー</div><div class="note">途切れても復帰できた回数</div></div>
+    </div>
+    <div class="grid-card">
+      <table class="wk"><thead id="wkHead"></thead><tbody id="wkBody"></tbody></table>
+      <div class="legend">セルをタップで過去日も記録OK ・ <span style="color:var(--good-text);font-weight:700">緑の数字</span>＝週4回以上（習慣化ペース）</div>
+    </div>
+  </section>
+
+  <!-- 管理 -->
+  <section class="view" id="view-manage">
+    <div class="form-card">
+      <h2>➕ 習慣を追加</h2>
+      <input id="inName" type="text" placeholder="習慣の名前（例：体重測定）" maxlength="30">
+      <input id="inTrigger" type="text" placeholder="きっかけ（空欄なら前の習慣が終わったら）" maxlength="40">
+      <div class="hint">💡 コツ：とりかかりに20秒以上かかるものは道具を前日に出しておく（20秒ルール）。最初は「1回だけ」「1ページだけ」の小ささでOK（スモールステップ）。</div>
+      <button class="btn" id="btnAdd">チェーンに追加</button>
+    </div>
+    <div id="mngList"></div>
+    <details class="knowhow">
+      <summary>📚 このアプリに組み込んだ習慣化ノウハウ</summary>
+      <ul>
+        <li><b>誘引習慣</b>：きっかけを決めた習慣が最も続く。前の習慣を次のきっかけにするのがこのアプリの「チェーン」の根拠。<span class="src">（3日坊主でも続けられる習慣維持の7つのルール）</span></li>
+        <li><b>If-thenプランニング</b>：「〇〇したら△△する」の形で決めると脳が勝手に習慣化する。各習慣の⚡表示がこれ。<span class="src">（超習慣術／倒れない計画術）</span></li>
+        <li><b>マジックナンバー4</b>：週4回以上のペースを8週間続けると習慣化しやすい。週間ビューで週4達成を緑表示。<span class="src">（超習慣術）</span></li>
+        <li><b>モニタリング＞ご褒美</b>：記録・可視化はご褒美より習慣を定着させ、やめても習慣が残る。記録すること自体が最強のテクニック。<span class="src">（習慣維持の7つのルール）</span></li>
+        <li><b>リカバリーを数える</b>：サボった回数ではなく復帰した回数を数えると「どうにでもなれ効果」を防げる。🔄タイルがこれ。<span class="src">（超習慣術／習慣維持の7つのルール）</span></li>
+        <li><b>習慣化は平均66日</b>：各習慣の緑バーは実施66日までの進み具合。<span class="src">（良い習慣、悪い習慣）</span></li>
+        <li><b>朝の時間を使う</b>：起床後のコルチゾールが高い時間帯が習慣化に最適。朝のチェーンから始めるのが吉。<span class="src">（超習慣術）</span></li>
+        <li><b>退屈したらアレンジ</b>：飽きは習慣化が進んだ証拠。やめずに「もっと楽に・効率よく」の工夫を足す。<span class="src">（習慣維持の7つのルール）</span></li>
+      </ul>
+    </details>
+  </section>
+</main>
+<nav>
+  <button data-view="today" class="active"><span class="ico">🔗</span>今日</button>
+  <button data-view="week"><span class="ico">📅</span>週間</button>
+  <button data-view="manage"><span class="ico">⚙️</span>管理</button>
+</nav>
+
+<script>
+"use strict";
+const STORE_KEY = "habitchain-v1";
+const DOW = ["月","火","水","木","金","土","日"];
+
+function todayKey() { return dateKey(new Date()); }
+function dateKey(d) {
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+}
+function parseKey(k) { const [y,m,d] = k.split("-").map(Number); return new Date(y, m-1, d); }
+function mondayOf(d) {
+  const x = new Date(d); const wd = (x.getDay() + 6) % 7;
+  x.setDate(x.getDate() - wd); x.setHours(0,0,0,0); return x;
+}
+
+let data = load();
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  // 初回サンプル：ユーザー例のチェーン
+  return {
+    habits: [
+      { id: "h1", name: "体重測定", trigger: "朝起きたら", createdAt: todayKey() },
+      { id: "h2", name: "カフェイン摂取", trigger: "", createdAt: todayKey() }
+    ],
+    checks: {}
+  };
+}
+function save() { localStorage.setItem(STORE_KEY, JSON.stringify(data)); }
+
+function isDone(dk, id) { return (data.checks[dk] || []).includes(id); }
+function toggle(dk, id) {
+  const arr = data.checks[dk] || (data.checks[dk] = []);
+  const i = arr.indexOf(id);
+  if (i >= 0) arr.splice(i, 1); else arr.push(id);
+  if (!arr.length) delete data.checks[dk];
+  save(); renderAll();
+}
+
+/* リカバリー回数：実施→1日以上空白→再実施 を1回と数える（習慣ごと・全期間） */
+function recoveryCount() {
+  let total = 0;
+  const t = new Date(); t.setHours(0,0,0,0);
+  for (const h of data.habits) {
+    let seen = false, gap = false;
+    const start = parseKey(h.createdAt);
+    for (let d = new Date(start); d <= t; d.setDate(d.getDate() + 1)) {
+      if (isDone(dateKey(d), h.id)) {
+        if (seen && gap) total++;
+        seen = true; gap = false;
+      } else if (seen) gap = true;
+    }
+  }
+  return total;
+}
+function doneDays(h) {
+  let n = 0;
+  for (const dk in data.checks) if (data.checks[dk].includes(h.id)) n++;
+  return n;
+}
+
+/* ---- 今日のチェーン ---- */
+function renderToday() {
+  const dk = todayKey();
+  const list = document.getElementById("chainList");
+  list.innerHTML = "";
+  const hs = data.habits;
+  if (!hs.length) {
+    list.innerHTML = '<div class="empty-msg">習慣がまだありません。<br>「管理」タブから最初の習慣を追加しましょう。</div>';
+  }
+  hs.forEach((h, i) => {
+    if (i === 0) {
+      const a = document.createElement("div");
+      a.className = "anchor-node";
+      a.innerHTML = '<span class="dot"></span><span>' + esc(h.trigger || "一日のはじまり") + "</span>";
+      list.appendChild(a);
+      list.appendChild(linkEl(isDone(dk, h.id)));
+    } else {
+      const prev = hs[i-1];
+      list.appendChild(linkEl(isDone(dk, prev.id) && isDone(dk, h.id)));
+    }
+    const node = document.createElement("div");
+    node.className = "habit-node" + (isDone(dk, h.id) ? " done" : "");
+    const trg = (i === 0)
+      ? (h.trigger || "一日のはじまり")
+      : (h.trigger || "「" + hs[i-1].name + "」が終わったら");
+    node.innerHTML = '<span class="check">✓</span><div class="info"><div class="name">' + esc(h.name) + '</div><div class="trigger">' + esc(trg) + "</div></div>";
+    node.onclick = () => toggle(dk, h.id);
+    list.appendChild(node);
+  });
+
+  const done = hs.filter(h => isDone(dk, h.id)).length;
+  document.getElementById("chainCount").innerHTML = done + "<small> / " + hs.length + "</small>";
+  document.getElementById("chainBar").style.width = (hs.length ? done / hs.length * 100 : 0) + "%";
+  document.getElementById("coachMsg").innerHTML = coachMessage(done, hs.length);
+}
+function linkEl(on) {
+  const l = document.createElement("div");
+  l.className = "link" + (on ? " on" : "");
+  return l;
+}
+function coachMessage(done, total) {
+  if (!total) return "習慣を追加するとここに応援メッセージが出ます。";
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  const yk = dateKey(y);
+  const missedYesterday = data.habits.some(h => parseKey(h.createdAt) <= y && !isDone(yk, h.id));
+  if (done === total) return "🎉 <b>フルチェーン達成！</b> 記録（モニタリング）こそ最強の習慣化テクニック。明日もつなげよう。";
+  if (done === 0 && missedYesterday) return "昨日途切れても大丈夫。今日やれば<b>リカバリー+1</b>。サボった数ではなく復帰した数を数えよう。";
+  if (done === 0) return "まずは最初のひとつだけ。きっかけ（⚡）が来たら何も考えず動くのがコツ。";
+  return "いい流れ！次の習慣のきっかけはもう起きています。チェーンをつなげよう。";
+}
+
+/* ---- 週間 ---- */
+let weekOffset = 0;
+function renderWeek() {
+  const mon = mondayOf(new Date());
+  mon.setDate(mon.getDate() + weekOffset * 7);
+  const days = [];
+  for (let i = 0; i < 7; i++) { const d = new Date(mon); d.setDate(d.getDate() + i); days.push(d); }
+  const sun = days[6];
+  document.getElementById("wkRange").textContent =
+    (mon.getMonth()+1) + "/" + mon.getDate() + " 〜 " + (sun.getMonth()+1) + "/" + sun.getDate() +
+    (weekOffset === 0 ? "（今週）" : "");
+
+  const tk = todayKey();
+  const head = document.getElementById("wkHead");
+  head.innerHTML = "<tr><th></th>" + days.map((d,i) =>
+    '<th class="' + (dateKey(d) === tk ? "today" : "") + '">' + DOW[i] + "<br>" + d.getDate() + "</th>"
+  ).join("") + "<th>計</th></tr>";
+
+  const t = new Date(); t.setHours(0,0,0,0);
+  const body = document.getElementById("wkBody");
+  body.innerHTML = "";
+  let checked = 0, possible = 0, magic = 0;
+  for (const h of data.habits) {
+    let cnt = 0;
+    const tr = document.createElement("tr");
+    const td0 = document.createElement("td");
+    td0.className = "hname"; td0.textContent = h.name;
+    tr.appendChild(td0);
+    for (const d of days) {
+      const dk2 = dateKey(d);
+      const future = d > t;
+      const done = isDone(dk2, h.id);
+      if (done) cnt++;
+      if (!future) { possible++; if (done) checked++; }
+      const td = document.createElement("td");
+      const c = document.createElement("div");
+      c.className = "cell" + (done ? " done" : "") + (future ? " future" : "");
+      c.textContent = "✓";
+      if (!future) c.onclick = () => toggle(dk2, h.id);
+      td.appendChild(c);
+      tr.appendChild(td);
+    }
+    const tdc = document.createElement("td");
+    tdc.innerHTML = '<span class="wcount' + (cnt >= 4 ? " hit" : "") + '">' + cnt + "/7</span>";
+    tr.appendChild(tdc);
+    body.appendChild(tr);
+    if (cnt >= 4) magic++;
+  }
+
+  let fullDays = 0;
+  for (const d of days) {
+    if (d > t || !data.habits.length) continue;
+    if (data.habits.every(h => isDone(dateKey(d), h.id))) fullDays++;
+  }
+  const pct = possible ? Math.round(checked / possible * 100) : 0;
+  document.getElementById("tAchv").innerHTML = pct + "<small>%</small>";
+  document.getElementById("tAchvNote").textContent = checked + " / " + possible + " チェック";
+  document.getElementById("tFull").innerHTML = fullDays + "<small>日</small>";
+  document.getElementById("tMagic").innerHTML = magic + "<small>個</small>";
+  document.getElementById("tRecov").innerHTML = "🔄 " + recoveryCount() + "<small>回</small>";
+}
+
+/* ---- 管理 ---- */
+function renderManage() {
+  const list = document.getElementById("mngList");
+  list.innerHTML = "";
+  data.habits.forEach((h, i) => {
+    const dd = doneDays(h);
+    const el = document.createElement("div");
+    el.className = "mng-item";
+    el.innerHTML =
+      '<div class="grow"><div class="nm">' + esc(h.name) + "</div>" +
+      '<div class="sub">⚡ ' + esc(h.trigger || (i === 0 ? "一日のはじまり" : "「" + data.habits[i-1].name + "」が終わったら")) + "</div>" +
+      '<div class="sub">習慣化まで（66日）: ' + Math.min(dd,66) + "/66</div>" +
+      '<div class="p66"><i style="width:' + Math.min(dd/66*100,100) + '%"></i></div></div>';
+    const up = iconBtn("↑", () => { if (i > 0) { [data.habits[i-1], data.habits[i]] = [data.habits[i], data.habits[i-1]]; save(); renderAll(); } });
+    const dn = iconBtn("↓", () => { if (i < data.habits.length-1) { [data.habits[i+1], data.habits[i]] = [data.habits[i], data.habits[i+1]]; save(); renderAll(); } });
+    const ed = iconBtn("✎", () => {
+      const nm = prompt("習慣の名前", h.name);
+      if (nm === null) return;
+      const tg = prompt("きっかけ（空欄なら前の習慣が終わったら）", h.trigger || "");
+      if (nm.trim()) h.name = nm.trim();
+      h.trigger = (tg || "").trim();
+      save(); renderAll();
+    });
+    const del = iconBtn("🗑", () => {
+      if (confirm("「" + h.name + "」を削除しますか？（記録も消えます）")) {
+        data.habits.splice(i, 1);
+        for (const dk in data.checks) {
+          data.checks[dk] = data.checks[dk].filter(id => id !== h.id);
+          if (!data.checks[dk].length) delete data.checks[dk];
+        }
+        save(); renderAll();
+      }
+    });
+    el.append(up, dn, ed, del);
+    list.appendChild(el);
+  });
+}
+function iconBtn(label, fn) {
+  const b = document.createElement("button");
+  b.className = "icon-btn"; b.textContent = label; b.onclick = fn;
+  return b;
+}
+document.getElementById("btnAdd").onclick = () => {
+  const nm = document.getElementById("inName").value.trim();
+  if (!nm) { alert("習慣の名前を入力してください"); return; }
+  data.habits.push({
+    id: "h" + Date.now(),
+    name: nm,
+    trigger: document.getElementById("inTrigger").value.trim(),
+    createdAt: todayKey()
+  });
+  document.getElementById("inName").value = "";
+  document.getElementById("inTrigger").value = "";
+  save(); renderAll();
+};
+
+/* ---- 共通 ---- */
+function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+document.querySelectorAll("nav button").forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll("nav button").forEach(x => x.classList.remove("active"));
+    document.querySelectorAll(".view").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    document.getElementById("view-" + b.dataset.view).classList.add("active");
+  };
+});
+document.getElementById("wkPrev").onclick = () => { weekOffset--; renderWeek(); };
+document.getElementById("wkNext").onclick = () => { if (weekOffset < 0) { weekOffset++; renderWeek(); } };
+
+function renderAll() {
+  const t = new Date();
+  document.getElementById("todayLabel").textContent =
+    t.getFullYear() + "年" + (t.getMonth()+1) + "月" + t.getDate() + "日（" + DOW[(t.getDay()+6)%7] + "）";
+  renderToday(); renderWeek(); renderManage();
+}
+renderAll();
+</script>
+</body>
+</html>
